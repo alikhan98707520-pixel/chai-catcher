@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#15110d">
+<title>Chai Catcher – Install</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;color:#fff7e9;font-family:system-ui;background:radial-gradient(circle at top,#49301b,#17120e 58%,#090807)}
+main{width:min(100%,440px);padding:30px 22px;text-align:center;background:#231b14;border:1px solid #75502e;border-radius:24px;box-shadow:0 18px 55px #0008}
+.cup{font-size:58px;margin-bottom:8px}h1{margin:0 0 8px;font-size:32px}p{color:#d9c8b2;line-height:1.55}
+a,button{display:block;width:100%;margin-top:14px;padding:15px 18px;border:0;border-radius:13px;text-decoration:none;font-size:16px;font-weight:750;cursor:pointer}
+.primary{background:#e9a23b;color:#211509}.note{margin-top:20px;padding:14px;text-align:left;border-radius:12px;background:#ffffff0c;font-size:14px;line-height:1.5}.note strong{color:#ffc36d}#installBtn{display:none}footer{margin-top:20px;color:#a99782;font-size:12px}
+</style>
+</head>
+<body>
+<main>
+<div class="cup">☕</div>
+<h1>Chai Catcher</h1>
+<p>Catch the chai, collect points and beat your best score!</p>
+<button id="installBtn" class="primary">⬇ Install Chai Catcher</button>
+<a class="primary" href="./">▶ Open Chai Catcher</a>
+<div class="note"><strong>Android:</strong> Open this page in Chrome. If the Install button appears, tap it. Otherwise open the game, tap Chrome's ⋮ menu, then choose <b>Install app</b> or <b>Add to Home screen</b>.</div>
+<div class="note"><strong>iPhone:</strong> Open this page in Safari, tap <b>Open Chai Catcher</b>, then tap Share → <b>Add to Home Screen</b> → Add.</div>
+<footer>Free to install as a web app. Internet may be needed the first time.</footer>
+</main>
+<script>
+let installPrompt;
+const installBtn=document.getElementById('installBtn');
+if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{});});}
+window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;installBtn.style.display='block';});
+installBtn.addEventListener('click',async()=>{if(!installPrompt)return;installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;installBtn.style.display='none';});
+</script>
+</body>
+</html>
