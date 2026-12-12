@@ -1,0 +1,27 @@
+{
+  "id": "./",
+  "name": "Chai Catcher",
+  "short_name": "Chai Catcher",
+  "description": "Catch chai and cookies, dodge bees, and beat your best score.",
+  "lang": "hi",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fde7bf",
+  "theme_color": "#7c2d12",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
