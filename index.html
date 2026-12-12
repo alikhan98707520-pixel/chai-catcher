@@ -11,11 +11,6 @@
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#fde7bf;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 canvas{display:block;width:100%;height:100%;touch-action:none}
 </style>
-
-<link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#7c2d12">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body>
 <canvas id="game" aria-label="Chai Catcher game"></canvas>
@@ -34,12 +29,15 @@ let pointerDown=false,pointerX=0;
 const tray={x:0,target:0,w:120,h:17,y:0};
 const keys={left:false,right:false};
 let achievements={firstCatch:false,combo10:false,score500:false,level5:false};
+let dailyDate='',dailyCatches=0,dailyRewardClaimed=false;
+function todayKey(){return new Date().toISOString().slice(0,10);}
+function refreshDaily(){const d=todayKey();if(dailyDate!==d){dailyDate=d;dailyCatches=0;dailyRewardClaimed=false;}}
 function load(){
- try{const d=JSON.parse(localStorage.getItem(BEST_KEY)||'{}');best=d.best||0;games=d.games||0;totalCatches=d.totalCatches||0;achievements={...achievements,...(d.achievements||{})};}
+ try{const d=JSON.parse(localStorage.getItem(BEST_KEY)||'{}');best=d.best||0;games=d.games||0;totalCatches=d.totalCatches||0;achievements={...achievements,...(d.achievements||{})};dailyDate=d.dailyDate||todayKey();dailyCatches=d.dailyCatches||0;dailyRewardClaimed=!!d.dailyRewardClaimed;refreshDaily();}
  catch(e){}
 }
 function save(){
- try{localStorage.setItem(BEST_KEY,JSON.stringify({best,games,totalCatches,achievements}));}catch(e){}
+ try{localStorage.setItem(BEST_KEY,JSON.stringify({best,games,totalCatches,achievements,dailyDate,dailyCatches,dailyRewardClaimed}));}catch(e){}
 }
 function resize(){
  dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
@@ -100,11 +98,12 @@ function awardCatch(it){
  if(k==='magnet'){magnetTime=8;burst(x,y,'#0ea5e9',18);floatText('MAGNET!',x,y-20,'#0369a1');sfx('power');return;}
  if(k==='shield'){shieldTime=10;burst(x,y,'#38bdf8',18);floatText('SHIELD!',x,y-20,'#0369a1');sfx('power');return;}
  if(k==='bonus'){bonusTime=8;score+=50;burst(x,y,'#a855f7',18);floatText('+50 BONUS',x,y-20,'#7e22ce');sfx('power');return;}
- combo++;totalCatches++;achievements.firstCatch=true;
+ combo++;totalCatches++;achievements.firstCatch=true;refreshDaily();dailyCatches++;
+ if(k==='golden'){score+=100*multiplier();burst(x,y,'#facc15',28);floatText('+100 GOLDEN!',x,y-24,'#a16207');sfx('power');} 
  if(combo>=10)achievements.combo10=true;
- const points=(k==='cookie'?30:10)*multiplier()*(bonusTime>0?2:1);
+ const points=(k==='golden'?0:(k==='cookie'?30:10))*multiplier()*(bonusTime>0?2:1);
  score+=points;burst(x,y,k==='cookie'?'#f59e0b':'#b45309',k==='cookie'?22:13);
- floatText('+'+points,x,y-20,k==='cookie'?'#b45309':'#15803d');
+ if(k!=='golden')floatText('+'+points,x,y-20,k==='cookie'?'#b45309':'#15803d');
  sfx(k==='cookie'?'cookie':'catch');
  if(score>=500)achievements.score500=true;
  const newLevel=currentLevel();if(newLevel>level){level=newLevel;floatText('LEVEL '+level,W/2,H*.32,'#9a3412');sfx('level');}
@@ -114,8 +113,8 @@ function awardCatch(it){
 function spawn(){
  const fs=fontSize(),r=Math.random();
  let kind;
- if(r<.49)kind='chai';else if(r<.63)kind='cookie';else if(r<.82)kind='bee';else if(r<.89)kind='magnet';else if(r<.95)kind='shield';else kind='bonus';
- const emoji={chai:'☕',cookie:'🍪',bee:'🐝',magnet:'🧲',shield:'🛡️',bonus:'⭐'};
+ if(r<.015)kind='golden';else if(r<.49)kind='chai';else if(r<.63)kind='cookie';else if(r<.82)kind='bee';else if(r<.89)kind='magnet';else if(r<.95)kind='shield';else kind='bonus';
+ const emoji={chai:'☕',cookie:'🍪',bee:'🐝',magnet:'🧲',shield:'🛡️',bonus:'⭐',golden:'🌟'};
  items.push({kind,emoji:emoji[kind],x:rand(fs,W-fs),y:-fs,vy:H*.27*(1+(level-1)*.12)*rand(.86,1.16),rot:0,vr:rand(-1.8,1.8),fs});
 }
 function update(dt){
@@ -181,11 +180,23 @@ function menu(){
  panel();const cy=H*.5,big=Math.max(34,Math.min(55,W*.105));
  text('☕ CHAI CATCHER',W/2,cy-H*.25,big,'#7c2d12',900);
  text('Chai pakdo, bees se bacho!',W/2,cy-H*.16,Math.max(16,W*.045),'#92400e',700);
- text('☕ +10     🍪 +30     🐝 -1 LIFE',W/2,cy-H*.075,Math.max(14,W*.04),'#78350f',700);
+ text('☕ +10   🍪 +30   🌟 +100   🐝 -1 LIFE',W/2,cy-H*.075,Math.max(14,W*.04),'#78350f',700);
  button('▶  PLAY',W/2,cy+.02*H,W*.56,52,'#b45309');
  button('⚙  SETTINGS',W/2,cy+.14*H,W*.56,43,'#92400e');
- button('HOW TO PLAY',W/2,cy+.25*H,W*.56,40,'#a16207');
- text('BEST SCORE: '+best,W/2,cy+.34*H,17,'#78350f',800);
+ button('HOW TO PLAY',W/2,cy+.22*H,W*.56,38,'#a16207');
+ button('🎯 DAILY MISSION',W/2,cy+.31*H,W*.56,38,'#92400e');
+ text('BEST SCORE: '+best,W/2,cy+.39*H,15,'#78350f',800);
+}
+function missions(){
+ refreshDaily();panel();const cy=H/2;
+ text('DAILY MISSION',W/2,cy-H*.20,Math.max(27,W*.075),'#7c2d12',900);
+ text('Catch 20 items today',W/2,cy-H*.07,Math.max(18,W*.05),'#92400e',750);
+ rounded(W*.2,cy+.01*H,W*.6,16,8,'#e7c9a4');
+ rounded(W*.2,cy+.01*H,W*.6*Math.min(1,dailyCatches/20),16,8,'#d97706');
+ text(dailyCatches+'/20',W/2,cy+.09*H,20,'#78350f',800);
+ if(dailyCatches>=20){text('🏆 MISSION COMPLETE!',W/2,cy+.17*H,18,'#15803d',800);text('Come back tomorrow for a new mission.',W/2,cy+.23*H,13,'#78350f',650);}
+ else{text('Catch chai and cookies to fill the bar.',W/2,cy+.18*H,14,'#78350f',650);}
+ button('BACK',W/2,cy+.30*H,W*.42,42,'#b45309');
 }
 function settings(){
  panel();const cy=H/2;
@@ -198,7 +209,7 @@ function settings(){
 function instructions(){
  panel();const cy=H/2;
  text('HOW TO PLAY',W/2,cy-H*.23,Math.max(28,W*.075),'#7c2d12',900);
- const lines=['Tray ko ungli se left-right move karo.','☕ Chai = 10 points  |  🍪 Cookie = 30','🐝 Bee se bacho, warna 1 life kam.','🧲 Magnet: items ko tray ki taraf kheenchta hai.','🛡️ Shield: ek bee se bachata hai.','⭐ Bonus: extra points aur double score.'];
+ const lines=['Tray ko ungli se left-right move karo.','☕ Chai = 10 points  |  🍪 Cookie = 30','🐝 Bee se bacho, warna 1 life kam.','🧲 Magnet: items ko tray ki taraf kheenchta hai.','🛡️ Shield: ek bee se bachata hai.','⭐ Bonus: extra points aur double score.','🌟 Golden Chai: 100 bonus points.'];
  lines.forEach((s,i)=>text(s,W/2,cy-H*.12+i*29,Math.max(12,Math.min(17,W*.038)),'#78350f',650));
  button('BACK',W/2,cy+.29*H,W*.42,43,'#b45309');
 }
@@ -219,7 +230,7 @@ function draw(){
  particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,3+3*p.life,0,Math.PI*2);ctx.fill();});ctx.globalAlpha=1;
  floats.forEach(t=>{ctx.globalAlpha=Math.max(0,t.life);text(t.text,t.x,t.y,19,t.color,800);});ctx.globalAlpha=1;
  if(mode==='play'){hud();}
- else if(mode==='menu')menu();else if(mode==='settings')settings();else if(mode==='help')instructions();else if(mode==='paused')pauseScreen();else if(mode==='over')overScreen();
+ else if(mode==='menu')menu();else if(mode==='missions')missions();else if(mode==='settings')settings();else if(mode==='help')instructions();else if(mode==='paused')pauseScreen();else if(mode==='over')overScreen();
  ctx.restore();
 }
 function hit(x,y,cx,cy,w,h){return Math.abs(x-cx)<=w/2&&Math.abs(y-cy)<=h/2;}
@@ -227,7 +238,9 @@ function onTap(x,y){
  if(mode==='menu'){
   const cy=H*.5;if(hit(x,y,W/2,cy+.02*H,W*.65,62)){start();return;}
   if(hit(x,y,W/2,cy+.14*H,W*.65,52)){mode='settings';return;}
-  if(hit(x,y,W/2,cy+.25*H,W*.65,48)){mode='help';return;}
+  if(hit(x,y,W/2,cy+.22*H,W*.65,48)){mode='help';return;}
+  if(hit(x,y,W/2,cy+.31*H,W*.65,48)){mode='missions';refreshDaily();return;}
+ }else if(mode==='missions'){if(hit(x,y,W/2,H/2+.30*H,W*.55,52))mode='menu';
  }else if(mode==='settings'){
   const cy=H/2;if(hit(x,y,W/2,cy-H*.07,W*.7,58)){soundOn=!soundOn;if(soundOn)sfx('power');return;}
   if(hit(x,y,W/2,cy+.04*H,W*.7,58)){setMusic(!musicOn);return;}
@@ -256,13 +269,6 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='pl
 function frame(now){const dt=Math.min(.045,(now-last)/1000);last=now;clock+=dt;if(mode==='play')update(dt);else{particles.forEach(p=>{p.vy+=480*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;});particles=particles.filter(p=>p.life>0);floats.forEach(t=>{t.y-=40*dt;t.life-=dt;});floats=floats.filter(t=>t.life>0);}draw();requestAnimationFrame(frame);}
 load();resize();requestAnimationFrame(frame);
 })();
-
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
-  });
-}
-
 </script>
 </body>
 </html>
