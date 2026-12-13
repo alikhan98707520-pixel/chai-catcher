@@ -1,12 +1,13 @@
 
-const CACHE_NAME = "chai-catcher-v2";
+const CACHE_NAME = "chai-catcher-v3";
 
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
-  "./icons/icon-512.png"
+  "./icons/icon-512.png",
+  "./monume-game-636273.mp3"
 ];
 
 self.addEventListener("install", event => {
@@ -47,7 +48,6 @@ self.addEventListener("fetch", event => {
             cache.put(event.request, copy)
           );
         }
-
         return response;
       }).catch(() => caches.match("./index.html"));
     })
