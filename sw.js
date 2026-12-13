@@ -7,7 +7,7 @@ const APP_SHELL = [
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
-  "./monume-game-636273(1).mp3"
+  "./monume-game-636273.mp3"
 ];
 
 self.addEventListener("install", event => {
