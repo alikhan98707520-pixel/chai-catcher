@@ -14,6 +14,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 </head>
 <body>
 <canvas id="game" aria-label="Chai Catcher game"></canvas>
+<audio id="bgMusic" src="./monume-game-636273(1).mp3" preload="auto" loop></audio>
 <script>
 (() => {
 'use strict';
@@ -23,7 +24,14 @@ const FONT='system-ui,-apple-system,"Noto Sans Devanagari",sans-serif';
 let W=0,H=0,dpr=1,last=performance.now(),clock=0;
 let mode='menu',score=0,best=0,lives=3,combo=0,level=1,games=0,totalCatches=0;
 let items=[],particles=[],floats=[],spawnTimer=0,shake=0;
-let soundOn=true,musicOn=false,audio=null,musicOsc=null,musicGain=null;
+let soundOn=true,musicOn=true,audio=null,musicOsc=null,musicGain=null;
+const bgMusic=document.getElementById('bgMusic');
+bgMusic.volume=0.32;
+function syncBackgroundMusic(){
+ const shouldPlay=musicOn&&(mode==='menu'||mode==='missions');
+ if(shouldPlay){if(bgMusic.paused){const p=bgMusic.play();if(p&&p.catch)p.catch(()=>{});}}
+ else if(!bgMusic.paused)bgMusic.pause();
+}
 let magnetTime=0,shieldTime=0,bonusTime=0;
 let pointerDown=false,pointerX=0;
 const tray={x:0,target:0,w:120,h:17,y:0};
@@ -62,16 +70,7 @@ function sfx(kind){
  if(kind==='over'){tone(330,.18);setTimeout(()=>tone(247,.28),160);}
  if(kind==='level'){tone(523,.1);setTimeout(()=>tone(659,.1),90);setTimeout(()=>tone(784,.16),180);}
 }
-function setMusic(on){
- musicOn=on;const a=audioCtx();if(!a)return;
- if(on&&!musicOsc){
-  musicOsc=a.createOscillator();musicGain=a.createGain();
-  musicOsc.type='sine';musicOsc.frequency.value=196;
-  musicGain.gain.value=.008;musicOsc.connect(musicGain);musicGain.connect(a.destination);musicOsc.start();
- }else if(!on&&musicOsc){
-  try{musicOsc.stop();}catch(e){}musicOsc.disconnect();musicGain.disconnect();musicOsc=null;musicGain=null;
- }
-}
+function setMusic(on){musicOn=on;syncBackgroundMusic();}
 function rand(a,b){return a+Math.random()*(b-a);}
 function fontSize(){return Math.max(27,Math.min(44,W*.09));}
 function multiplier(){return Math.min(5,1+Math.floor(combo/4));}
@@ -259,14 +258,14 @@ function onTap(x,y){
   if(hit(x,y,W/2,cy+.28*H,W*.62,50)){mode='menu';return;}
  }
 }
-canvas.addEventListener('pointerdown',e=>{e.preventDefault();pointerDown=true;pointerX=e.clientX;audioCtx();if(mode==='play'){const rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;if(y>H-100||y<105)onTap(x,y);else tray.target=Math.max(tray.w/2,Math.min(W-tray.w/2,x));}else onTap(e.clientX,e.clientY);});
+canvas.addEventListener('pointerdown',e=>{e.preventDefault();pointerDown=true;pointerX=e.clientX;audioCtx();syncBackgroundMusic();if(mode==='play'){const rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;if(y>H-100||y<105)onTap(x,y);else tray.target=Math.max(tray.w/2,Math.min(W-tray.w/2,x));}else onTap(e.clientX,e.clientY);});
 canvas.addEventListener('pointermove',e=>{if(pointerDown&&mode==='play'){const rect=canvas.getBoundingClientRect();tray.target=Math.max(tray.w/2,Math.min(W-tray.w/2,e.clientX-rect.left));}});
 addEventListener('pointerup',()=>pointerDown=false);
 addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key==='ArrowLeft'||e.key==='a')keys.left=true;if(e.key==='ArrowRight'||e.key==='d')keys.right=true;if(e.key==='Escape'&&mode==='play')mode='paused';if((e.key===' '||e.key==='Enter')&&mode==='menu')start();});
 addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.left=false;if(e.key==='ArrowRight'||e.key==='d')keys.right=false;});
 addEventListener('blur',()=>{keys.left=keys.right=false;if(mode==='play')mode='paused';});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play')mode='paused';});
-function frame(now){const dt=Math.min(.045,(now-last)/1000);last=now;clock+=dt;if(mode==='play')update(dt);else{particles.forEach(p=>{p.vy+=480*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;});particles=particles.filter(p=>p.life>0);floats.forEach(t=>{t.y-=40*dt;t.life-=dt;});floats=floats.filter(t=>t.life>0);}draw();requestAnimationFrame(frame);}
+function frame(now){const dt=Math.min(.045,(now-last)/1000);last=now;clock+=dt;if(mode==='play')update(dt);else{particles.forEach(p=>{p.vy+=480*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;});particles=particles.filter(p=>p.life>0);floats.forEach(t=>{t.y-=40*dt;t.life-=dt;});floats=floats.filter(t=>t.life>0);}syncBackgroundMusic();draw();requestAnimationFrame(frame);}
 load();resize();requestAnimationFrame(frame);
 })();
 </script>
