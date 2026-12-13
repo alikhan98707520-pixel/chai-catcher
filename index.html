@@ -20,9 +20,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 'use strict';
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
 const BEST_KEY='chai-catcher-save-v2';
+const STORY_KEY='chai-catcher-story-v1';
 const FONT='system-ui,-apple-system,"Noto Sans Devanagari",sans-serif';
 let W=0,H=0,dpr=1,last=performance.now(),clock=0;
 let mode='menu',score=0,best=0,lives=3,combo=0,level=1,games=0,totalCatches=0;
+let coins=0,storyChapter=0,storyActive=false,storyCatches=0,storyLocation=0;
 let items=[],particles=[],floats=[],spawnTimer=0,shake=0;
 let soundOn=true,musicOn=true,audio=null,musicOsc=null,musicGain=null;
 const bgMusic=document.getElementById('bgMusic');
@@ -41,11 +43,12 @@ let dailyDate='',dailyCatches=0,dailyRewardClaimed=false;
 function todayKey(){return new Date().toISOString().slice(0,10);}
 function refreshDaily(){const d=todayKey();if(dailyDate!==d){dailyDate=d;dailyCatches=0;dailyRewardClaimed=false;}}
 function load(){
+ try{const st=JSON.parse(localStorage.getItem(STORY_KEY)||'{}');coins=st.coins||0;storyChapter=st.chapter||0;}catch(e){}
  try{const d=JSON.parse(localStorage.getItem(BEST_KEY)||'{}');best=d.best||0;games=d.games||0;totalCatches=d.totalCatches||0;achievements={...achievements,...(d.achievements||{})};dailyDate=d.dailyDate||todayKey();dailyCatches=d.dailyCatches||0;dailyRewardClaimed=!!d.dailyRewardClaimed;refreshDaily();}
  catch(e){}
 }
 function save(){
- try{localStorage.setItem(BEST_KEY,JSON.stringify({best,games,totalCatches,achievements,dailyDate,dailyCatches,dailyRewardClaimed}));}catch(e){}
+ try{localStorage.setItem(BEST_KEY,JSON.stringify({best,games,totalCatches,achievements,dailyDate,dailyCatches,dailyRewardClaimed}));localStorage.setItem(STORY_KEY,JSON.stringify({coins,chapter:storyChapter}));}catch(e){}
 }
 function resize(){
  dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
@@ -76,12 +79,13 @@ function fontSize(){return Math.max(27,Math.min(44,W*.09));}
 function multiplier(){return Math.min(5,1+Math.floor(combo/4));}
 function currentLevel(){return 1+Math.floor(score/250);}
 function start(){
- score=0;lives=3;combo=0;level=1;items=[];particles=[];floats=[];
+ score=0;lives=3;combo=0;level=1;items=[];particles=[];floats=[];storyCatches=0;
  spawnTimer=.55;shake=0;magnetTime=shieldTime=bonusTime=0;
  games++;mode='play';save();audioCtx();
 }
 function endGame(){
- mode='over';best=Math.max(best,score);save();sfx('over');
+ if(storyActive&&storyCatches>=15){coins+=50;storyChapter=Math.max(storyChapter,storyLocation+1);storyActive=false;mode='storyComplete';save();sfx('level');return;}
+ storyActive=false;mode='over';best=Math.max(best,score);save();sfx('over');
 }
 function burst(x,y,color,n=14){
  for(let i=0;i<n;i++){const a=rand(0,Math.PI*2),v=rand(65,230);particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-90,life:.65,max:.65,color});}
@@ -97,7 +101,7 @@ function awardCatch(it){
  if(k==='magnet'){magnetTime=8;burst(x,y,'#0ea5e9',18);floatText('MAGNET!',x,y-20,'#0369a1');sfx('power');return;}
  if(k==='shield'){shieldTime=10;burst(x,y,'#38bdf8',18);floatText('SHIELD!',x,y-20,'#0369a1');sfx('power');return;}
  if(k==='bonus'){bonusTime=8;score+=50;burst(x,y,'#a855f7',18);floatText('+50 BONUS',x,y-20,'#7e22ce');sfx('power');return;}
- combo++;totalCatches++;achievements.firstCatch=true;refreshDaily();dailyCatches++;
+ combo++;totalCatches++;achievements.firstCatch=true;refreshDaily();dailyCatches++;if(storyActive)storyCatches++;
  if(k==='golden'){score+=100*multiplier();burst(x,y,'#facc15',28);floatText('+100 GOLDEN!',x,y-24,'#a16207');sfx('power');} 
  if(combo>=10)achievements.combo10=true;
  const points=(k==='golden'?0:(k==='cookie'?30:10))*multiplier()*(bonusTime>0?2:1);
@@ -105,6 +109,7 @@ function awardCatch(it){
  if(k!=='golden')floatText('+'+points,x,y-20,k==='cookie'?'#b45309':'#15803d');
  sfx(k==='cookie'?'cookie':'catch');
  if(score>=500)achievements.score500=true;
+ if(storyActive&&storyCatches>=15){coins+=50;storyChapter=Math.max(storyChapter,storyLocation+1);storyActive=false;mode='storyComplete';save();sfx('level');return;}
  const newLevel=currentLevel();if(newLevel>level){level=newLevel;floatText('LEVEL '+level,W/2,H*.32,'#9a3412');sfx('level');}
  if(level>=5)achievements.level5=true;
  save();
@@ -190,6 +195,7 @@ function hud(){
  let buffs=[];if(magnetTime>0)buffs.push('🧲 '+Math.ceil(magnetTime));if(shieldTime>0)buffs.push('🛡️ '+Math.ceil(shieldTime));if(bonusTime>0)buffs.push('⭐ '+Math.ceil(bonusTime));
  if(buffs.length)text(buffs.join('   '),W/2,58,16,'#7c2d12',800);
  if(combo>=4)text('🔥 COMBO x'+multiplier(),W/2,86,17,'#c2410c',800);
+ if(storyActive)text('STORY: '+storyCatches+'/15 customers',W/2,112,14,'#7c2d12',800);
 }
 function panel(){ctx.fillStyle='rgba(59,35,20,.58)';ctx.fillRect(0,0,W,H);rounded(W*.08,H*.14,W*.84,H*.72,24,'rgba(255,248,235,.96)','#b45309');}
 function menu(){
@@ -200,8 +206,9 @@ function menu(){
  button('▶  PLAY',W/2,cy+.02*H,W*.56,52,'#b45309');
  button('⚙  SETTINGS',W/2,cy+.14*H,W*.56,43,'#92400e');
  button('HOW TO PLAY',W/2,cy+.22*H,W*.56,38,'#a16207');
- button('🎯 DAILY MISSION',W/2,cy+.31*H,W*.56,38,'#92400e');
- text('BEST SCORE: '+best,W/2,cy+.39*H,15,'#78350f',800);
+ button('🗺 STORY MAP',W/2,cy+.29*H,W*.56,38,'#7c3aed');
+ button('🎯 DAILY MISSION',W/2,cy+.37*H,W*.56,38,'#92400e');
+ text('BEST: '+best+'   🪙 '+coins,W/2,cy+.44*H,14,'#78350f',800);
 }
 function missions(){
  refreshDaily();panel();const cy=H/2;
@@ -213,6 +220,23 @@ function missions(){
  if(dailyCatches>=20){text('🏆 MISSION COMPLETE!',W/2,cy+.17*H,18,'#15803d',800);text('Come back tomorrow for a new mission.',W/2,cy+.23*H,13,'#78350f',650);}
  else{text('Catch chai and cookies to fill the bar.',W/2,cy+.18*H,14,'#78350f',650);}
  button('BACK',W/2,cy+.30*H,W*.42,42,'#b45309');
+}
+function storyMap(){
+ panel();const cy=H/2;
+ text('CHAI SHOP JOURNEY',W/2,cy-H*.30,Math.max(24,W*.065),'#7c2d12',900);
+ text('Coins: '+coins+'  |  Chapters: '+storyChapter+'/4',W/2,cy-H*.21,16,'#92400e',800);
+ const names=['Chai Stall','Busy Market','Railway Station','Festival Street'];
+ const icons=['☕','🏪','🚉','🎉'];
+ names.forEach((name,i)=>{const yy=cy-H*.10+i*H*.105;const unlocked=i<=storyChapter;rounded(W*.15,yy-20,W*.70,40,12,unlocked?'#fef3c7':'#d6d3d1',unlocked?'#d97706':'#9ca3af');text((unlocked?icons[i]+'  ':'🔒  ')+name,W/2,yy,Math.max(15,W*.043),unlocked?'#78350f':'#6b7280',800);if(unlocked)text(i===storyChapter?'PLAY':'CLEARED',W*.79,yy,10,'#15803d',800);});
+ button('BACK',W/2,cy+.34*H,W*.42,40,'#b45309');
+}
+function storyComplete(){
+ panel();const cy=H/2;
+ text('DELIVERY COMPLETE!',W/2,cy-H*.18,Math.max(25,W*.07),'#15803d',900);
+ text('You served 15 happy customers!',W/2,cy-H*.06,16,'#78350f',700);
+ text('+50 CHAI COINS',W/2,cy+.04*H,25,'#b45309',900);
+ text('Next location unlocked!',W/2,cy+.13*H,16,'#92400e',750);
+ button('CONTINUE',W/2,cy+.25*H,W*.58,46,'#b45309');
 }
 function settings(){
  panel();const cy=H/2;
@@ -246,7 +270,7 @@ function draw(){
  particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,3+3*p.life,0,Math.PI*2);ctx.fill();});ctx.globalAlpha=1;
  floats.forEach(t=>{ctx.globalAlpha=Math.max(0,t.life);text(t.text,t.x,t.y,19,t.color,800);});ctx.globalAlpha=1;
  if(mode==='play'){hud();}
- else if(mode==='menu')menu();else if(mode==='missions')missions();else if(mode==='settings')settings();else if(mode==='help')instructions();else if(mode==='paused')pauseScreen();else if(mode==='over')overScreen();
+ else if(mode==='menu')menu();else if(mode==='missions')missions();else if(mode==='storyMap')storyMap();else if(mode==='storyComplete')storyComplete();else if(mode==='settings')settings();else if(mode==='help')instructions();else if(mode==='paused')pauseScreen();else if(mode==='over')overScreen();
  ctx.restore();
 }
 function hit(x,y,cx,cy,w,h){return Math.abs(x-cx)<=w/2&&Math.abs(y-cy)<=h/2;}
@@ -255,8 +279,11 @@ function onTap(x,y){
   const cy=H*.5;if(hit(x,y,W/2,cy+.02*H,W*.65,62)){start();return;}
   if(hit(x,y,W/2,cy+.14*H,W*.65,52)){mode='settings';return;}
   if(hit(x,y,W/2,cy+.22*H,W*.65,48)){mode='help';return;}
-  if(hit(x,y,W/2,cy+.31*H,W*.65,48)){mode='missions';refreshDaily();return;}
+  if(hit(x,y,W/2,cy+.29*H,W*.65,48)){mode='storyMap';return;}
+  if(hit(x,y,W/2,cy+.37*H,W*.65,48)){mode='missions';refreshDaily();return;}
  }else if(mode==='missions'){if(hit(x,y,W/2,H/2+.30*H,W*.55,52))mode='menu';
+ }else if(mode==='storyMap'){const cy=H/2;for(let i=0;i<4;i++){const yy=cy-H*.10+i*H*.105;if(i<=storyChapter&&hit(x,y,W/2,yy,W*.74,46)){storyLocation=i;storyActive=true;start();return;}}if(hit(x,y,W/2,cy+.34*H,W*.55,50))mode='menu';
+ }else if(mode==='storyComplete'){if(hit(x,y,W/2,H/2+.25*H,W*.66,55))mode='storyMap';
  }else if(mode==='settings'){
   const cy=H/2;if(hit(x,y,W/2,cy-H*.07,W*.7,58)){soundOn=!soundOn;if(soundOn)sfx('power');return;}
   if(hit(x,y,W/2,cy+.04*H,W*.7,58)){setMusic(!musicOn);return;}
